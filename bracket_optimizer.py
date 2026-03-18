@@ -698,7 +698,7 @@ def load_pick_pcts(
 # Run with --mode ev first to see teams at each slot, or use --save-opponents to
 # get a template.
 
-POOL_N_SIMS   = 50_000
+POOL_N_SIMS   = 200_000
 POOL_SA_ITERS = 5_000
 POOL_NOISE    = 0.35      # fraction of opponent picks that are randomized
 
