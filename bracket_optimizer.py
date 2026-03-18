@@ -549,44 +549,39 @@ def print_ev_table(
 
 # ── ESPN Pick Percentages ─────────────────────────────────────────────────────
 
-def _fetch_espn_pick_pcts(bracket: list[Team]) -> dict[str, float]:
+def _fetch_espn_pick_pcts(bracket: list[Team]) -> dict[str, dict[str, float]]:
     """
-    Fetch R1 pick percentages from the ESPN Tournament Challenge Gambit API.
-    Returns {team_name: fraction_picking_that_team} for matched R1 teams.
-    Data comes from ~10 million real public brackets.
-    """
-    try:
-        req = urllib.request.Request(
-            ESPN_GAMBIT_URL,
-            headers={"User-Agent": "Mozilla/5.0"},
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read())
-    except Exception as e:
-        print(f"  [picks] ESPN API call failed ({e}).")
-        return {}
+    Fetch pick percentages for all 6 rounds from the ESPN Tournament Challenge
+    Gambit API.  Returns {round_str: {team_name: fraction}} where round_str is
+    "1" through "6" (string keys for JSON compatibility).
 
+    For each round R, the fraction is the share of all submitted brackets that
+    picked that team to WIN round R (i.e. advance past it).  Data comes from
+    ~10M real public brackets.
+
+    Rounds 2–6 have multiple teams per proposition (all teams that could
+    potentially reach that matchup slot).  We store every team's percentage
+    as-is; the opponent generator normalises the two actual competitors.
+    """
     # Explicit aliases: ESPN name/abbrev → our team name.
-    # Handles (a) ESPN abbreviations, (b) name formatting differences,
-    # (c) play-in game TBD slots (mapped to our hardcoded play-in winners).
+    # Handles (a) name formatting differences, (b) play-in TBD slots.
     _ALIASES: dict[str, str] = {
-        # Name formatting differences
-        "st john's":        "St. John's",
-        "saint john's":     "St. John's",
-        "ca baptist":       "Cal Baptist",
-        "cal baptist":      "Cal Baptist",
-        "n dakota st":      "North Dakota St",
-        "north dakota st":  "North Dakota St",
+        "st john's":          "St. John's",
+        "saint john's":       "St. John's",
+        "ca baptist":         "Cal Baptist",
+        "cal baptist":        "Cal Baptist",
+        "n dakota st":        "North Dakota St",
+        "north dakota st":    "North Dakota St",
         "north dakota state": "North Dakota St",
-        "tennessee st":     "Tennessee State",
-        "tennessee state":  "Tennessee State",
+        "tennessee st":       "Tennessee State",
+        "tennessee state":    "Tennessee State",
         # Play-in TBD slots → hardcoded play-in winners
-        "pv/leh":           "Lehigh",
-        "prairie view":     "Lehigh",
-        "tex/ncsu":         "NC State",
-        "nc state":         "NC State",
-        "how/umbc":         "UMBC",
-        "howard":           "UMBC",
+        "pv/leh":             "Lehigh",
+        "prairie view":       "Lehigh",
+        "tex/ncsu":           "NC State",
+        "nc state":           "NC State",
+        "how/umbc":           "UMBC",
+        "howard":             "UMBC",
         # Abbreviation aliases
         "sju":  "St. John's",
         "cbu":  "Cal Baptist",
@@ -600,64 +595,85 @@ def _fetch_espn_pick_pcts(bracket: list[Team]) -> dict[str, float]:
     def _match(espn_name: str, espn_abbrev: str) -> str | None:
         nl = espn_name.lower().strip()
         al = espn_abbrev.lower().strip()
-        # 1. Explicit alias (name)
         if nl in _ALIASES:
             return _ALIASES[nl]
-        # 2. Explicit alias (abbrev)
         if al in _ALIASES:
             return _ALIASES[al]
-        # 3. Exact bracket name match
         if nl in bracket_names:
             return bracket_names[nl]
-        # 4. Prefer longest substring match (avoids "Tennessee" eating "Tennessee State")
-        best = None
-        best_len = 0
+        # Prefer longest substring match (avoids "Tennessee" eating "Tennessee State")
+        best, best_len = None, 0
         for bkey, bname in bracket_names.items():
             if bkey in nl or nl in bkey:
                 if len(bkey) > best_len:
                     best, best_len = bname, len(bkey)
         if best:
             return best
-        # 5. Abbreviation substring match
         for bkey, bname in bracket_names.items():
             if al and (al in bkey or bkey in al):
                 return bname
         return None
 
-    result: dict[str, float] = {}
-    for prop in data.get("propositions", []):
-        if prop.get("scoringPeriodId") != 1:
+    result: dict[str, dict[str, float]] = {}
+
+    for rnd in range(1, 7):
+        url = f"{ESPN_GAMBIT_URL}?scoringPeriodId={rnd}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read())
+        except Exception as e:
+            print(f"  [picks] ESPN API call failed for round {rnd} ({e}).")
             continue
-        for outcome in prop.get("possibleOutcomes", []):
-            counters = outcome.get("choiceCounters", [])
-            if not counters:
+
+        rnd_data: dict[str, float] = {}
+        for prop in data.get("propositions", []):
+            if prop.get("scoringPeriodId") != rnd:
                 continue
-            pct = counters[0].get("percentage")
-            if pct is None:
-                continue
-            matched = _match(outcome.get("name", ""), outcome.get("abbrev", ""))
-            if matched and matched not in result:
-                result[matched] = float(pct)
+            for outcome in prop.get("possibleOutcomes", []):
+                counters = outcome.get("choiceCounters", [])
+                if not counters:
+                    continue
+                pct = counters[0].get("percentage")
+                if pct is None:
+                    continue
+                matched = _match(outcome.get("name", ""), outcome.get("abbrev", ""))
+                if matched and matched not in rnd_data:
+                    rnd_data[matched] = float(pct)
+
+        n = len(rnd_data)
+        if n:
+            result[str(rnd)] = rnd_data
+            print(f"  [picks]   Round {rnd}: {n} teams matched.")
 
     return result
 
 
-def load_pick_pcts(bracket: list[Team], refresh: bool = False) -> dict[str, float]:
+def load_pick_pcts(
+    bracket: list[Team],
+    refresh: bool = False,
+) -> dict[str, dict[str, float]]:
     """
-    Load R1 ESPN pick percentages from cache, or fetch fresh from API.
+    Load ESPN pick percentages for all 6 rounds from cache, or fetch fresh.
+    Cache format: {"1": {team: pct}, "2": {team: pct}, ..., "6": {team: pct}}
     Use --refresh-picks to bypass the cache.
     """
     if not refresh and PICK_PCTS_CACHE_FILE.exists():
         data = json.loads(PICK_PCTS_CACHE_FILE.read_text())
-        print(f"  [picks] Loaded pick %s from cache ({PICK_PCTS_CACHE_FILE.name}, "
-              f"{len(data)} teams).")
-        return data
+        # Detect old single-round flat format and force refresh
+        if data and not isinstance(next(iter(data.values())), dict):
+            print("  [picks] Cache is old format — refreshing...")
+        else:
+            rounds = sorted(data.keys())
+            print(f"  [picks] Loaded pick %s from cache ({PICK_PCTS_CACHE_FILE.name}, "
+                  f"rounds {', '.join(rounds)}).")
+            return data
 
-    print("  [picks] Fetching R1 pick percentages from ESPN Tournament Challenge...")
+    print("  [picks] Fetching pick percentages from ESPN Tournament Challenge (all 6 rounds)...")
     data = _fetch_espn_pick_pcts(bracket)
     if data:
         PICK_PCTS_CACHE_FILE.write_text(json.dumps(data, indent=2))
-        print(f"  [picks] Matched {len(data)} teams. Saved to {PICK_PCTS_CACHE_FILE.name}.")
+        print(f"  [picks] Saved to {PICK_PCTS_CACHE_FILE.name}.")
     else:
         print("  [picks] No data fetched — falling back to EV-weighted opponent generation.")
     return data
@@ -859,33 +875,38 @@ def _coherent_neighbor(
 
 
 def _gen_opponent_choices(
-    bracket: list[Team],
+    bracket:   list[Team],
     probs:     dict[str, list[float]],
     scoring:   str,
-    pick_pcts: dict[str, float] | None = None,
+    pick_pcts: dict[str, dict[str, float]] | None = None,
 ) -> list[int]:
     """
     Generate one stochastic opponent bracket as 63 binary choices.
 
-    R1 (when pick_pcts provided): draw directly from ESPN public pick distribution
-    (~10M real brackets). No extra noise applied — the population distribution
-    already captures human variance.
+    When pick_pcts is provided (ESPN public data from ~10M real brackets):
+      For each game in round R between teams A and B, the ESPN data gives the
+      MARGINAL fraction of all brackets picking each team to WIN round R.
+      We normalise the two competitors' marginal percentages to get the
+      conditional probability: P(pick B | matchup is A vs B in round R).
+      This accurately models the human population for every round.
+      No extra noise is added — the real pick distribution already captures variance.
 
-    R2-R6: EV-weighted with POOL_NOISE fraction random flips.
+    Without pick_pcts: EV-weighted with POOL_NOISE fraction random flips.
     """
     choices, current, rnd = [], list(bracket), 1
     while len(current) > 1:
         nxt = []
+        rnd_pcts = pick_pcts.get(str(rnd)) if pick_pcts else None
         for i in range(0, len(current), 2):
             a, b = current[i], current[i + 1]
-            if rnd == 1 and pick_pcts:
-                # Use ESPN population pick % directly for R1
-                p_b = pick_pcts.get(b.name)
-                p_a = pick_pcts.get(a.name)
-                if p_b is not None and p_a is not None:
-                    p_right = p_b  # fraction of ESPN brackets picking right team
+            if rnd_pcts is not None:
+                p_a = rnd_pcts.get(a.name)
+                p_b = rnd_pcts.get(b.name)
+                if p_a is not None and p_b is not None and (p_a + p_b) > 0:
+                    # Normalise marginal %s to get conditional pick probability
+                    p_right = p_b / (p_a + p_b)
                 else:
-                    # Play-in or unmatched — fall back to EV
+                    # Unmatched team (rare) — fall back to EV
                     ev_a = probs[a.name][rnd] * get_points(rnd, a.seed, scoring)
                     ev_b = probs[b.name][rnd] * get_points(rnd, b.seed, scoring)
                     total = ev_a + ev_b
@@ -909,7 +930,7 @@ def _load_opponents(
     probs:     dict[str, list[float]],
     scoring:   str,
     n:         int,
-    pick_pcts: dict[str, float] | None = None,
+    pick_pcts: dict[str, dict[str, float]] | None = None,
 ) -> tuple[list[list[int]], list[str]]:
     """Load opponent brackets from file if present, otherwise generate them."""
     if OPPONENT_FILE.exists():
@@ -941,7 +962,7 @@ def pool_optimize(
     scoring:     str,
     n_opponents: int = 4,
     save_opp:    bool = False,
-    pick_pcts:   dict[str, float] | None = None,
+    pick_pcts:   dict[str, dict[str, float]] | None = None,
 ) -> tuple[dict, float, float, list[list[int]], list[str]]:
     """
     Simulated annealing to find the bracket maximizing P(winning the pool).
