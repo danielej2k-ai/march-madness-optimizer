@@ -1,0 +1,124 @@
+MARCH MADNESS 2026 BRACKET OPTIMIZER — INSTRUCTIONS
+=====================================================
+
+SETUP
+-----
+1. Install numpy (required for pool mode):
+     python3 -m pip install numpy
+
+2. Get a free Odds API key at https://the-odds-api.com (500 req/month free)
+   Then fetch and cache Round 1 odds (do this once before locking your bracket):
+     export ODDS_API_KEY="your_key_here"
+     python3 bracket_optimizer.py --refresh-odds
+
+
+BASIC USAGE
+-----------
+Run with default settings (standard scoring, EV-optimal bracket):
+  python3 bracket_optimizer.py
+
+Seed bonus scoring (1+seed, 2+seed, 4+seed, ... per round):
+  python3 bracket_optimizer.py --scoring seed
+
+Pool-aware optimization (maximize P(finishing 1st) instead of expected score):
+  python3 bracket_optimizer.py --mode pool
+
+Combine flags freely:
+  python3 bracket_optimizer.py --mode pool --scoring seed
+
+
+ODDS CACHE
+----------
+Odds are cached in r1_odds_cache.json after the first --refresh-odds run.
+Subsequent runs load from cache automatically — no API calls made.
+
+Refresh the cache manually when you want updated lines:
+  python3 bracket_optimizer.py --refresh-odds
+
+Re-run after the First Four games (Mar 17-18) to capture any line movements.
+
+
+POOL MODE
+---------
+Default: generates stochastic opponents using ESPN public pick percentages
+to model realistic human bracket behaviour (~10M real brackets).
+
+To specify pool size:
+  python3 bracket_optimizer.py --mode pool --opponents 150
+
+To input your actual opponents' brackets (most accurate):
+  1. Run with --save-opponents to generate a template file:
+       python3 bracket_optimizer.py --mode pool --save-opponents
+  2. Edit opponent_brackets.json — replace the generated choices with your
+     opponents' actual picks.
+  3. Re-run without --save-opponents to use the edited file:
+       python3 bracket_optimizer.py --mode pool
+
+opponent_brackets.json format:
+  [
+    {"name": "Alice", "choices": [0, 1, 0, 1, ...]},
+    {"name": "Bob",   "choices": [1, 0, 1, 0, ...]}
+  ]
+  choices[i] = 0 means the LEFT team wins game slot i
+  choices[i] = 1 means the RIGHT team wins game slot i
+  Game slots: R1=0-31, R2=32-47, R3=48-55, R4=56-59, R5=60-61, R6=62
+
+
+ESPN PICK PERCENTAGES
+---------------------
+Pool mode automatically fetches public pick % data from ESPN Tournament
+Challenge (~10M brackets) to generate realistic opponents.
+
+Percentages are cached in pick_pcts_cache.json after the first fetch.
+Refresh each round as ESPN populates later-round data:
+  python3 bracket_optimizer.py --mode pool --refresh-picks
+
+pick_pcts_cache.json is plain JSON {"Team Name": 0.XX} and can be edited
+manually to correct or supplement missing entries.
+
+
+BEFORE YOU LOCK YOUR BRACKET
+-----------------------------
+1. Update play-in winners in bracket_optimizer.py (games play Mar 17-18):
+   Search for "play-in winner" comments in the T = {...} dict and update
+   the four teams: West R11, Midwest R16, South R16, Midwest R11.
+
+2. Refresh odds after play-ins complete:
+     python3 bracket_optimizer.py --refresh-odds
+
+3. Run both modes and compare:
+     python3 bracket_optimizer.py                  # see full EV bracket
+     python3 bracket_optimizer.py --mode pool      # see pool-optimal bracket
+
+4. If you know opponents' tendencies, edit opponent_brackets.json for
+   a more accurate pool optimization.
+
+
+OUTPUT COLUMNS
+--------------
+SRC      odds = from betting lines (devigged), model = logistic on Torvik AdjEM
+RTG✓/✗   Bart Torvik AdjEM for your pick / their opponent (schedule-adjusted)
+H2H%     Direct head-to-head win probability for this specific matchup
+P(RND)   Simulation-adjusted P(team actually wins this round)
+PTS✓/✗   Points awarded if you correctly pick winner / opponent
+EV✓/✗    P(RND) × PTS — expected score for each possible pick
+★        Pick differs from EV-optimal (pool mode only)
+
+
+SCORING FORMATS
+---------------
+Standard:    R1=10, R2=20, R3=40, R4=80, R5=160, R6=320
+Seed bonus:  R1=1+seed, R2=2+seed, R3=4+seed, R4=8+seed, R5=16+seed, R6=32+seed
+
+
+FILES
+-----
+bracket_optimizer.py     Main script
+calibrate_scale.py       Historical MLE calibration for MODEL_SCALE
+r1_odds_cache.json       Cached Round 1 betting odds (auto-generated)
+pick_pcts_cache.json     Cached ESPN public pick percentages (auto-generated)
+team_ratings_cache.json  Bart Torvik AdjEM ratings for all 68 teams
+calibration_results.json MLE calibration results (2010-2025, 911 games)
+opponent_brackets.json   Opponent bracket picks for pool mode (user-created, gitignored)
+future_ideas.txt         Planned improvements
+instructions.txt         This file

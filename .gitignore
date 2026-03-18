@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Large / copyrighted source files
+*.pdf
+tournament_guide.txt
+
+# Calibration cache (large directory of intermediate files)
+calibration_cache/
+
+# Claude project files
+.claude/
+
+# Opponent brackets contain personal data — users create their own
+opponent_brackets.json
+
+# Cache files are auto-generated; committed copies serve as useful defaults
+# so they are intentionally tracked. Delete entries below to stop tracking them.
+# r1_odds_cache.json
+# pick_pcts_cache.json
+# team_ratings_cache.json
+# calibration_results.json
+
+# macOS
+.DS_Store

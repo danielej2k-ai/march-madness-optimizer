@@ -1,0 +1,232 @@
+{
+  "Ohio State|TCU": {
+    "teams": [
+      "Ohio State",
+      "TCU"
+    ],
+    "probs": [
+      0.5658834538225551,
+      0.4341165461774449
+    ]
+  },
+  "Nebraska|Troy": {
+    "teams": [
+      "Nebraska",
+      "Troy"
+    ],
+    "probs": [
+      0.8785728147265116,
+      0.12142718527348839
+    ]
+  },
+  "Florida|Louisville": {
+    "teams": [
+      "Florida",
+      "Louisville"
+    ],
+    "probs": [
+      0.3350656455142232,
+      0.6649343544857769
+    ]
+  },
+  "High Point|Wisconsin": {
+    "teams": [
+      "High Point",
+      "Wisconsin"
+    ],
+    "probs": [
+      0.20029243799486857,
+      0.7997075620051315
+    ]
+  },
+  "Duke|Siena": {
+    "teams": [
+      "Duke",
+      "Siena"
+    ],
+    "probs": [
+      0.9783685372615641,
+      0.021631462738435858
+    ]
+  },
+  "Michigan|North Dakota St": {
+    "teams": [
+      "Michigan",
+      "North Dakota St"
+    ],
+    "probs": [
+      0.9142300194931774,
+      0.08576998050682261
+    ]
+  },
+  "North Carolina|VCU": {
+    "teams": [
+      "North Carolina",
+      "VCU"
+    ],
+    "probs": [
+      0.5587696068445712,
+      0.4412303931554288
+    ]
+  },
+  "Saint Mary's|Texas A&M": {
+    "teams": [
+      "Saint Mary's",
+      "Texas A&M"
+    ],
+    "probs": [
+      0.592910765420633,
+      0.40708923457936697
+    ]
+  },
+  "Illinois|Penn": {
+    "teams": [
+      "Illinois",
+      "Penn"
+    ],
+    "probs": [
+      0.962559374126851,
+      0.037440625873149
+    ]
+  },
+  "Georgia|Saint Louis": {
+    "teams": [
+      "Georgia",
+      "Saint Louis"
+    ],
+    "probs": [
+      0.5872572336635986,
+      0.4127427663364014
+    ]
+  },
+  "Houston|Idaho": {
+    "teams": [
+      "Houston",
+      "Idaho"
+    ],
+    "probs": [
+      0.9634823003139921,
+      0.03651769968600793
+    ]
+  },
+  "Kentucky|Santa Clara": {
+    "teams": [
+      "Kentucky",
+      "Santa Clara"
+    ],
+    "probs": [
+      0.595020402187809,
+      0.40497959781219095
+    ]
+  },
+  "Akron|Texas Tech": {
+    "teams": [
+      "Akron",
+      "Texas Tech"
+    ],
+    "probs": [
+      0.2662229617304493,
+      0.7337770382695508
+    ]
+  },
+  "Arizona|LIU": {
+    "teams": [
+      "Arizona",
+      "LIU"
+    ],
+    "probs": [
+      0.9822236122499007,
+      0.017776387750099265
+    ]
+  },
+  "Iowa|Tennessee": {
+    "teams": [
+      "Iowa",
+      "Tennessee"
+    ],
+    "probs": [
+      0.9656491972854196,
+      0.03435080271458035
+    ]
+  },
+  "Alabama|Hofstra": {
+    "teams": [
+      "Alabama",
+      "Hofstra"
+    ],
+    "probs": [
+      0.8546511627906976,
+      0.14534883720930236
+    ]
+  },
+  "Utah State|Villanova": {
+    "teams": [
+      "Utah State",
+      "Villanova"
+    ],
+    "probs": [
+      0.5519562473706352,
+      0.4480437526293648
+    ]
+  },
+  "Clemson|Iowa": {
+    "teams": [
+      "Clemson",
+      "Iowa"
+    ],
+    "probs": [
+      0.44676472064655387,
+      0.5532352793534461
+    ]
+  },
+  "Iowa|St. John's": {
+    "teams": [
+      "Iowa",
+      "St. John's"
+    ],
+    "probs": [
+      0.1741741741741742,
+      0.8258258258258258
+    ]
+  },
+  "UCF|UCLA": {
+    "teams": [
+      "UCF",
+      "UCLA"
+    ],
+    "probs": [
+      0.3153803995814857,
+      0.6846196004185143
+    ]
+  },
+  "Purdue|Queens": {
+    "teams": [
+      "Purdue",
+      "Queens"
+    ],
+    "probs": [
+      0.966781346670907,
+      0.03321865332909302
+    ]
+  },
+  "Cal Baptist|Kansas": {
+    "teams": [
+      "Cal Baptist",
+      "Kansas"
+    ],
+    "probs": [
+      0.10571067448006433,
+      0.8942893255199357
+    ]
+  },
+  "Furman|UConn": {
+    "teams": [
+      "Furman",
+      "UConn"
+    ],
+    "probs": [
+      0.05307218448902227,
+      0.9469278155109777
+    ]
+  }
+}

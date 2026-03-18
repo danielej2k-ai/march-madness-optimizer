@@ -1,0 +1,51 @@
+BRACKET OPTIMIZER — FUTURE IDEAS
+=================================
+Last updated: 2026-03-16
+
+Roughly ordered by impact.
+
+1. POOL-AWARE OPTIMIZATION (biggest single improvement)
+   - Currently maximizes expected score, but goal is P(finish 1st in 5-person pool)
+   - Contrarian picks that nobody else has are worth more than raw EV
+   - Steps:
+     a) Pull ESPN public pick percentages to model other players' likely picks
+     b) Simulate thousands of bracket outcomes, compute finish position each time
+     c) Optimize for P(rank=1) or expected payout, not expected score
+   - Especially impactful with seed bonus scoring which naturally produces diverse brackets
+
+2. SCHEDULE-ADJUSTED RATINGS ✓ DONE
+   - Extracted Bart Torvik AdjO and AdjD for all 68 teams from 2026 NCAA Tournament Guide PDF
+   - Cached in team_ratings_cache.json; T dict updated; MODEL_SCALE changed 14.0 → 11.5
+   - McNeese corrected: 19.9 → 11.0, High Point: 27.3 → 8.2, North Dakota St: 15.0 → 5.5
+
+3. MODEL CALIBRATION FROM HISTORICAL DATA ✓ DONE
+   - calibrate_scale.py: fetches Sports-Reference brackets + Torvik CSVs (2010-2025)
+   - 911 games matched; MLE grid search found optimal scale = 7.4
+   - Updated MODEL_SCALE: 14.0 → 11.5 → 7.4
+   - Results cached in calibration_cache/ and calibration_results.json
+
+4. LIVE ROUND-BY-ROUND ODDS
+   - Currently only R1 uses betting odds; R2-R6 fall back to model
+   - Once R1 games finish, R2 lines get posted — re-run with --refresh-odds
+   - Infrastructure is already in place, just needs to run each round
+
+5. PLAY-IN GAME ACTUALS
+   - Four First Four winners are currently hardcoded assumptions
+   - Games finish March 17-18 — update the four T[...] entries with real winners
+   - Small fix, but removes one source of error before locking bracket
+
+6. CONFIDENCE INTERVALS ON PROBABILITIES
+   - 200k sims still has noise on low-probability outcomes (e.g. 16-seed in FF)
+   - Add +/- sigma to output to show which picks are stable vs sensitive
+   - Alternative: switch from Monte Carlo to exact recursive probability
+     computation for rounds 1-4 (64 teams is tractable)
+
+7. UPSET EV ALERTS
+   - For seed bonus scoring, flag any game where EV_loser / EV_winner > 0.85
+   - Surfaces every "should reconsider" spot without scanning the full table
+   - Especially useful since seed bonus makes many games near coin-flips
+
+8. CACHE EXPIRATION
+   - r1_odds_cache.json has no TTL — can silently serve stale data
+   - Add a timestamp to cache; auto-refresh if older than X hours
+   - Rather than relying on --refresh-odds flag manually
