@@ -387,33 +387,89 @@ def optimize(
     scoring: str = "standard",
 ) -> tuple[dict[int, list[tuple[Team, Team, Team]]], float]:
     """
-    Greedy EV-maximizing bracket.
+    DP-optimal bracket: maximizes total expected score across all 6 rounds.
 
-    With seed_bonus scoring the points per correct pick depend on WHICH team
-    you pick (higher seed = more points if they win), so the optimizer may
-    prefer a lower-probability upset when the seed bonus tips the EV.
+    The old greedy approach only considered the current-round EV when making
+    each pick, missing cases where a slight underdog in round R is worthwhile
+    because of dramatically better prospects in rounds R+1, R+2, … (e.g.
+    weaker half of the bracket, or a favourable R2 matchup).
+
+    Algorithm — divide-and-conquer DP over the bracket tree:
+      For each sub-bracket of 2^k teams, compute the maximum total EV
+      achievable given each of the 2^k teams winning that sub-bracket.
+
+      Key insight: with marginal win probabilities, the optimal picks for
+      the left half of a sub-bracket are independent of the optimal picks
+      for the right half (probs[T][rnd] doesn't depend on who T faces).
+      So we can maximise each half separately before combining, giving an
+      O(n log n) algorithm that is globally optimal.
+
+    Assumption: `bracket` length is a power of 2 (always true for 64 teams).
 
     Returns:
-      picks    — {round: [(team_a, team_b, winner), ...]}
-      total_ev — expected score
+      picks    — {round: [(team_a, team_b, winner), ...]}  in bracket order
+      total_ev — maximum achievable expected score
     """
-    picks: dict[int, list[tuple[Team, Team, Team]]] = {}
-    total_ev = 0.0
-    current = list(bracket)
 
-    for rnd in range(1, 7):
-        winners: list[Team] = []
-        picks[rnd] = []
-        for i in range(0, len(current), 2):
-            a, b = current[i], current[i + 1]
-            ev_a = probs[a.name][rnd] * get_points(rnd, a.seed, scoring)
-            ev_b = probs[b.name][rnd] * get_points(rnd, b.seed, scoring)
-            winner = a if ev_a >= ev_b else b
-            picks[rnd].append((a, b, winner))
-            total_ev += max(ev_a, ev_b)
-            winners.append(winner)
-        current = winners
+    def _pts(r: int, seed: int) -> float:
+        return get_points(r, seed, scoring)
 
+    def _merge(a: dict, b: dict) -> dict:
+        """Merge two picks dicts (disjoint game sets) into one new dict."""
+        out: dict = {}
+        for r, games in a.items():
+            out.setdefault(r, []).extend(games)
+        for r, games in b.items():
+            out.setdefault(r, []).extend(games)
+        return out
+
+    # Candidates type: {Team: (total_sub_ev, picks_dict)}
+    # total_sub_ev = max EV achievable inside this sub-bracket if `team` wins it.
+    def dp(teams: list[Team]) -> dict:
+        if len(teams) == 2:
+            a, b = teams
+            ev_a = probs[a.name][1] * _pts(1, a.seed)
+            ev_b = probs[b.name][1] * _pts(1, b.seed)
+            return {
+                a: (ev_a, {1: [(a, b, a)]}),
+                b: (ev_b, {1: [(a, b, b)]}),
+            }
+
+        mid     = len(teams) // 2
+        rnd     = int(math.log2(len(teams)))   # round of sub-bracket's top game
+        L_cands = dp(teams[:mid])
+        R_cands = dp(teams[mid:])
+
+        # Best-EV winner and picks for each half (independent of other half)
+        best_L_team = max(L_cands, key=lambda t: L_cands[t][0])
+        best_R_team = max(R_cands, key=lambda t: R_cands[t][0])
+        best_L_ev, best_L_picks = L_cands[best_L_team]
+        best_R_ev, best_R_picks = R_cands[best_R_team]
+
+        result: dict = {}
+
+        # Scenario A: a left-half team wins round `rnd`.
+        # The right half is played optimally regardless of who the left winner
+        # is (marginal probs are independent), so right sub-EV = best_R_ev.
+        for l_team, (l_ev, l_picks) in L_cands.items():
+            top_ev = probs[l_team.name][rnd] * _pts(rnd, l_team.seed)
+            merged = _merge(l_picks, best_R_picks)
+            merged.setdefault(rnd, []).append((l_team, best_R_team, l_team))
+            result[l_team] = (l_ev + best_R_ev + top_ev, merged)
+
+        # Scenario B: a right-half team wins round `rnd`.
+        # Left sub-EV = best_L_ev, independent of who the right winner is.
+        for r_team, (r_ev, r_picks) in R_cands.items():
+            top_ev = probs[r_team.name][rnd] * _pts(rnd, r_team.seed)
+            merged = _merge(best_L_picks, r_picks)
+            merged.setdefault(rnd, []).append((best_L_team, r_team, r_team))
+            result[r_team] = (best_L_ev + r_ev + top_ev, merged)
+
+        return result
+
+    candidates  = dp(bracket)
+    best_team   = max(candidates, key=lambda t: candidates[t][0])
+    total_ev, picks = candidates[best_team]
     return picks, total_ev
 
 
@@ -436,7 +492,7 @@ def print_full_bracket(
 ) -> None:
     w = 108
     print("\n" + "=" * w)
-    print("   2026 MARCH MADNESS — OPTIMAL BRACKET (MAXIMUM EXPECTED SCORE)")
+    print("   2026 MARCH MADNESS — OPTIMAL BRACKET (DP-MAXIMIZED EXPECTED SCORE)")
     print("=" * w)
     print(f"   Scoring : {_scoring_label(scoring)}")
     print(f"   Model   : Torvik AdjEM, logistic scale={MODEL_SCALE} (MLE-calibrated, 911 tourney games)")
